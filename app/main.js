@@ -134,6 +134,31 @@ function createWindow () {
   // and load the index.html of the app.
   mainWindow.loadFile('index.html')
 
+  // Native context menu for copying bibliographic records and editing search text
+  mainWindow.webContents.on('context-menu', (event, params) => {
+    const contextTemplate = []
+    if (params.isEditable) {
+      contextTemplate.push(
+        { role: 'cut', label: 'Cortar', enabled: params.editFlags.canCut },
+        { role: 'copy', label: 'Copiar', enabled: params.editFlags.canCopy },
+        { role: 'paste', label: 'Pegar', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', label: 'Seleccionar todo', enabled: params.editFlags.canSelectAll }
+      )
+    } else if (params.selectionText && params.selectionText.trim().length > 0) {
+      contextTemplate.push(
+        { role: 'copy', label: 'Copiar' },
+        { type: 'separator' },
+        { role: 'selectAll', label: 'Seleccionar todo' }
+      )
+    }
+
+    if (contextTemplate.length > 0) {
+      const contextMenu = Menu.buildFromTemplate(contextTemplate)
+      contextMenu.popup({ window: mainWindow })
+    }
+  })
+
   // Open the DevTools.
   // mainWindow.webContents.openDevTools()
 }

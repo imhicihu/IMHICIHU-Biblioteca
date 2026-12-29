@@ -31,7 +31,6 @@
     "appId": "com.imhicihu.searcher",
     "copyright": "Copyright © 2023 IMHICIHU",
     "productName": "IMHICIHU-Biblioteca",
-    "electronVersion": "1.0.3",
     "mac": {
       "icon": "./build/icons/mac/icon.icns",
       "category": "public.app-category.education"

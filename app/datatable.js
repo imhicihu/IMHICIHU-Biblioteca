@@ -50,33 +50,38 @@ class DataTable {
         this._pagination.initPagination(this._data.copy.length, this._data.settings.numberOfEntries);
     }
     renderRows(container) {
-        container.querySelector('tbody').innerHTML = '';
+        const tbody = container.querySelector('tbody');
+        tbody.innerHTML = '';
         let i = 0;
         const { pointer, limit, total } = this._pagination;
+        const { showCheckboxes } = this._data.settings;
+        const columnOffset = showCheckboxes ? 1 : 0;
+        let rowsHtml = '';
         for (i = pointer; i < limit; i++) {
-            if (i === total)
+            if (i >= total)
                 break;
             const { id, values } = this._data.copy[i];
-            const { showCheckboxes } = this._data.settings;
             const checked = this.isChecked(id);
             let data = '';
-            //checkbox added
-            (showCheckboxes)
-                ?
-                    data += `<td class="table-checkbox">
-                            <input type="checkbox" class="datatable-checkbox" data-id="${id}" ${checked ? "checked" : ""}>
-                        </td>`
-                : '';
-            values.forEach((cell, i) => {
+            // checkbox added
+            if (showCheckboxes) {
+                data += `<td class="table-checkbox">
+                            <input type="checkbox" class="datatable-checkbox" data-id="${id}" ${checked ? 'checked' : ''}>
+                        </td>`;
+            }
+            values.forEach((cell, cellIndex) => {
                 let classCellSorted = '';
-                if (i == this._data.sorted - 1) {
+                if (this._data.sorted >= 0 && cellIndex === this._data.sorted - columnOffset) {
                     classCellSorted = 'cell-sorted';
                 }
                 data += `<td class="${classCellSorted}">${cell}</td>`;
             });
-            container.querySelector('tbody').innerHTML += `<tr>${data}</tr>`;
-            //checkbox event listener
-            document.querySelectorAll('.datatable-checkbox').forEach(checkbox => {
+            rowsHtml += `<tr>${data}</tr>`;
+        }
+        tbody.innerHTML = rowsHtml;
+        // checkbox event listener
+        if (showCheckboxes) {
+            container.querySelectorAll('.datatable-checkbox').forEach(checkbox => {
                 checkbox.addEventListener('click', e => {
                     const element = e.target;
                     const id = element.getAttribute('data-id');
@@ -87,7 +92,6 @@ class DataTable {
                     else {
                         this.removeSelected(id);
                     }
-                    //console.log("selected", this._data.selected!);
                 });
             });
         }
@@ -104,44 +108,40 @@ class DataTable {
         }
         return res;
     }
-    /**
-     * adasd
-     * @param container
-     * @param mainContainer
-     */
     renderPagesButtons(container, mainContainer) {
         container.innerHTML = '';
+        const totalPages = this._pagination.noPages;
+        if (totalPages <= 0) {
+            return;
+        }
         let pages = '';
-        const buttonsToShow = this._pagination.noButtonsBeforeDots;
         const actualIndex = this._pagination.actual;
-        let limI = Math.max(actualIndex - 2, 1);
-        let limS = Math.min(actualIndex + 2, this._pagination.noPages);
-        const missinButtons = buttonsToShow - (limS - limI);
-        if (Math.max(limI - missinButtons, 0) != 0) {
-            limI = limI - missinButtons;
+        if (totalPages <= 7) {
+            pages += this.getIteratedButtons(1, totalPages);
         }
-        else if (Math.min(limS + missinButtons, this._pagination.noPages) != this._pagination.noPages) {
-            limS = limS + missinButtons;
+        else if (actualIndex <= 4) {
+            pages += this.getIteratedButtons(1, 5);
+            pages += '<li>...</li>';
+            pages += this.getIteratedButtons(totalPages, totalPages);
         }
-        if (limS < (this._pagination.noPages - 2)) {
-            pages += this.getIteratedButtons(limI, limS);
-            pages += `<li>...</li>`;
-            pages += this.getIteratedButtons(this._pagination.noPages - 1, this._pagination.noPages);
-        }
-        else if (limI > (this._pagination.noPages + 2)) {
-            pages += this.getIteratedButtons(0, 1);
-            pages += `<li>...</li>`;
-            pages += this.getIteratedButtons(limI, limS);
+        else if (actualIndex >= totalPages - 3) {
+            pages += this.getIteratedButtons(1, 1);
+            pages += '<li>...</li>';
+            pages += this.getIteratedButtons(totalPages - 4, totalPages);
         }
         else {
-            pages += this.getIteratedButtons(limI, this._pagination.noPages);
+            pages += this.getIteratedButtons(1, 1);
+            pages += '<li>...</li>';
+            pages += this.getIteratedButtons(actualIndex - 1, actualIndex + 1);
+            pages += '<li>...</li>';
+            pages += this.getIteratedButtons(totalPages, totalPages);
         }
         container.innerHTML = `<ul>${pages}</ul>`;
-        //events for the buttons
+        // events for the buttons
         mainContainer.querySelectorAll('.pages li button').forEach(button => {
             button.addEventListener('click', e => {
-                this._pagination.actual = parseInt(e.target.getAttribute('data-page'));
-                this._pagination.pointer = (this._pagination.actual * this._pagination.noItemsPerPage) - this._pagination.noItemsPerPage;
+                this._pagination.actual = parseInt(e.target.getAttribute('data-page'), 10);
+                this._pagination.pointer = (this._pagination.actual - 1) * this._pagination.noItemsPerPage;
                 this.renderRows(mainContainer);
                 this.renderPagesButtons(container, mainContainer);
             });
@@ -201,54 +201,54 @@ class DataTable {
     }
     makeTable() {
         var _a;
-        const old_elem = document.querySelector(this._selector);
-        const mainContainer = document.createElement("div");
-        mainContainer.setAttribute('id', this._selector);
+        const mainContainer = document.createElement('div');
+        const containerId = this._selector.replace(/^#/, '');
+        mainContainer.setAttribute('id', containerId);
         (_a = document.querySelector(this._selector)) === null || _a === void 0 ? void 0 : _a.replaceWith(mainContainer);
         this.createHTML(mainContainer);
-        const pagesContainer = document.querySelector('.footer-tools .pages');
-        this.renderPagesButtons(pagesContainer, mainContainer);
+        const pagesContainer = mainContainer.querySelector('.footer-tools .pages');
+        const entriesSelect = mainContainer.querySelector('#n-enties');
+        if (entriesSelect) {
+            entriesSelect.value = String(this._data.settings.numberOfEntries);
+        }
         // render headers
-        this._data.headers.forEach((header, i) => {
+        this._data.headers.forEach((header) => {
             mainContainer.querySelector('thead tr').innerHTML += `<th>${header}</th>`;
         });
-        //evento para los headers
-        document.querySelectorAll('th').forEach((header, i) => {
+        // evento para los headers
+        const columnOffset = this._data.settings.showCheckboxes ? 1 : 0;
+        mainContainer.querySelectorAll('th').forEach((header, i) => {
             header.addEventListener('click', e => {
                 const index = i;
-                if (e.target.textContent == '')
+                const valueIndex = index - columnOffset;
+                if (e.target.textContent == '' || valueIndex < 0)
                     return false;
                 if (this._data.sorted === index) {
-                    if (!this._data.reversed) {
-                        this._data.reversed = true;
-                    }
-                    else {
-                        this._data.reversed = false;
-                    }
+                    this._data.reversed = !this._data.reversed;
                 }
                 else {
                     this._data.reversed = false;
                 }
-                this.sort(i - 1);
-                document
+                this.sort(valueIndex);
+                mainContainer
                     .querySelectorAll('.datatable-container .datatable th')
-                    .forEach(header => {
-                    header
-                        .classList
-                        .remove('header-sorted');
+                    .forEach(headerEl => {
+                    headerEl.classList.remove('header-sorted');
                 });
-                document
+                mainContainer
                     .querySelectorAll('.datatable-container .datatable th')[index]
                     .classList
                     .add('header-sorted');
-                this._data.sorted = i;
+                this._data.sorted = index;
+                this._pagination.initPagination(this._data.copy.length, this._data.settings.numberOfEntries);
                 this.renderRows(mainContainer);
+                this.renderPagesButtons(pagesContainer, mainContainer);
             });
         });
         this._pagination.initPagination(this._data.copy.length, this._data.settings.numberOfEntries);
         this.renderRows(mainContainer);
         this.renderPagesButtons(pagesContainer, mainContainer);
-        const headerButtonsContainer = document.querySelector('#header-buttons-container');
+        const headerButtonsContainer = mainContainer.querySelector('#header-buttons-container');
         this.renderHeaderButtons(headerButtonsContainer, mainContainer);
         if (this._data.settings.showSearch) {
             mainContainer.querySelector('.search-input').addEventListener('input', e => {
@@ -266,11 +266,10 @@ class DataTable {
                 this.renderPagesButtons(pagesContainer, mainContainer);
             });
         }
-        //event for list of entries
-        mainContainer.querySelector('#n-enties').addEventListener('change', e => {
-            const numberOfEntries = parseInt(e.target.value);
+        // event for list of entries
+        entriesSelect.addEventListener('change', e => {
+            const numberOfEntries = parseInt(e.target.value, 10);
             this._data.settings.numberOfEntries = numberOfEntries;
-            this.makeTable();
             this._pagination.initPagination(this._data.copy.length, this._data.settings.numberOfEntries);
             this.renderRows(mainContainer);
             this.renderPagesButtons(pagesContainer, mainContainer);
@@ -278,21 +277,13 @@ class DataTable {
     }
     sort(index) {
         this._data.copy = this._data.copy.sort((a, b) => {
-            const itemA = (isNaN(parseInt(a.values[index]))) ? a.values[index][0] : a.values[index];
-            const itemB = (isNaN(parseInt(b.values[index]))) ? b.values[index][0] : b.values[index];
-            if (this._data.reversed) {
-                if (itemA < itemB)
-                    return -1;
-                if (itemA > itemB)
-                    return 1;
-            }
-            else {
-                if (itemA > itemB)
-                    return -1;
-                if (itemA < itemB)
-                    return 1;
-            }
-            return 0;
+            const itemA = (a.values[index] || '').trim();
+            const itemB = (b.values[index] || '').trim();
+            const comparison = itemA.localeCompare(itemB, 'es', {
+                numeric: true,
+                sensitivity: 'base'
+            });
+            return this._data.reversed ? -comparison : comparison;
         });
     }
     onChangeEntries(e) {
